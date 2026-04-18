@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Button, cn } from '@stride/ui';
 import { CreateCycleModal } from './CreateCycleModal';
 import type { Cycle } from '@stride/types';
@@ -16,10 +17,22 @@ export interface SprintsPageClientProps {
 type FilterType = 'all' | 'active' | 'upcoming' | 'past';
 type SortType = 'date-desc' | 'date-asc' | 'name-asc' | 'name-desc';
 
+const DEFAULT_FILTER: FilterType = 'all';
+const DEFAULT_SORT: SortType = 'date-desc';
+
+function isValidFilter(value: string): value is FilterType {
+  return ['all', 'active', 'upcoming', 'past'].includes(value);
+}
+
+function isValidSort(value: string): value is SortType {
+  return ['date-desc', 'date-asc', 'name-asc', 'name-desc'].includes(value);
+}
+
 /**
  * SprintsPageClient component
  * 
  * Client component that handles modal state for creating sprints.
+ * Uses URL searchParams to persist filter and sort state across navigation.
  */
 export function SprintsPageClient({
   projectId,
@@ -27,9 +40,42 @@ export function SprintsPageClient({
   canCreate,
   projectName,
 }: SprintsPageClientProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [isCreateModalOpen, setIsCreateModalOpen] = React.useState(false);
-  const [filter, setFilter] = React.useState<FilterType>('all');
-  const [sort, setSort] = React.useState<SortType>('date-desc');
+
+  // Read filter and sort from URL params, with defaults
+  const filter = React.useMemo<FilterType>(() => {
+    const param = searchParams.get('filter');
+    return param && isValidFilter(param) ? param : DEFAULT_FILTER;
+  }, [searchParams]);
+
+  const sort = React.useMemo<SortType>(() => {
+    const param = searchParams.get('sort');
+    return param && isValidSort(param) ? param : DEFAULT_SORT;
+  }, [searchParams]);
+
+  // Update URL when filter changes
+  const handleFilterChange = React.useCallback((newFilter: FilterType) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (newFilter === DEFAULT_FILTER) {
+      params.delete('filter');
+    } else {
+      params.set('filter', newFilter);
+    }
+    router.push(`?${params.toString()}`);
+  }, [searchParams, router]);
+
+  // Update URL when sort changes
+  const handleSortChange = React.useCallback((newSort: SortType) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (newSort === DEFAULT_SORT) {
+      params.delete('sort');
+    } else {
+      params.set('sort', newSort);
+    }
+    router.push(`?${params.toString()}`);
+  }, [searchParams, router]);
 
   // Categorize cycles and apply filters
   const filteredAndSortedCycles = React.useMemo(() => {
@@ -110,7 +156,7 @@ export function SprintsPageClient({
               {(['all', 'active', 'upcoming', 'past'] as FilterType[]).map((filterType) => (
                 <button
                   key={filterType}
-                  onClick={() => setFilter(filterType)}
+                  onClick={() => handleFilterChange(filterType)}
                   className={cn(
                     'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
                     'focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2',
@@ -133,7 +179,7 @@ export function SprintsPageClient({
             <select
               id="sort-select"
               value={sort}
-              onChange={(e) => setSort(e.target.value as SortType)}
+              onChange={(e) => handleSortChange(e.target.value as SortType)}
               className={cn(
                 'rounded-md border border-border dark:border-border-dark',
                 'bg-background dark:bg-background-dark',
